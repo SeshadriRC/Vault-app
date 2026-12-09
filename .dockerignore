@@ -1,0 +1,14 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+secrets.json
+secrets.env
+.vault-init
+k8s
+scripts
+README.md
+.gitlab-ci.yml
+docker-compose.yml

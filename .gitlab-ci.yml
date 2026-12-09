@@ -1,0 +1,62 @@
+stages:
+  - test
+  - secrets
+  - build
+  - deploy
+
+unit_tests:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install --no-cache-dir -r app/requirements.txt
+    - cd app && pytest -v
+
+# Day 22 Vault Integration (Token or AppRole via GitLab CI/CD Variables)
+# Configure in GitLab -> Settings -> CI/CD -> Variables:
+#   VAULT_ADDR       = http://<VAULT-PUBLIC-IP-OR-URL>:8200
+#   VAULT_TOKEN      = <token>   (for quick dev/lab testing)
+#   OR VAULT_ROLE_ID + VAULT_SECRET_ID (recommended for AppRole auth)
+fetch_secrets:
+  stage: secrets
+  image: alpine:3.20
+  rules:
+    - if: '$VAULT_ADDR && ($VAULT_TOKEN || ($VAULT_ROLE_ID && $VAULT_SECRET_ID))'
+  script:
+    - set -euo pipefail
+    - apk add --no-cache curl jq
+    - |
+      if [ -z "${VAULT_TOKEN:-}" ]; then
+        LOGIN_JSON="$(curl -fsS -X POST "${VAULT_ADDR%/}/v1/auth/approle/login" \
+          -H "Content-Type: application/json" \
+          -d "{\"role_id\":\"${VAULT_ROLE_ID}\",\"secret_id\":\"${VAULT_SECRET_ID}\"}")"
+        VAULT_TOKEN="$(printf '%s' "$LOGIN_JSON" | jq -er '.auth.client_token')"
+      fi
+    - |
+      SECRET_JSON="$(curl -fsS -H "X-Vault-Token: ${VAULT_TOKEN}" \
+        "${VAULT_ADDR%/}/v1/secret/data/myapp")"
+      DB_USER="$(printf '%s' "$SECRET_JSON" | jq -er '.data.data.username')"
+      DB_PASS="$(printf '%s' "$SECRET_JSON" | jq -er '.data.data.password')"
+      {
+        printf 'DB_USER=%s\n' "$DB_USER"
+        printf 'DB_PASS=%s\n' "$DB_PASS"
+      } > secrets.env
+    - echo "Secrets fetched from Vault and stored in masked dotenv artifact."
+  artifacts:
+    reports:
+      dotenv: secrets.env
+    expire_in: 10 mins
+
+build_app:
+  stage: build
+  image: python:3.12-slim
+  script:
+    - echo "Building Vault-app (${CI_COMMIT_SHORT_SHA:-local})"
+    - python -m py_compile app/config.py app/vault_client.py app/main.py
+    - if [ -n "${DB_USER:-}" ]; then echo "Injected DB_USER=${DB_USER}"; fi
+
+deploy_preview:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Deploying Vault-app with dynamic/Vault-backed runtime configuration"
+    - if [ -n "${DB_USER:-}" ]; then echo "Verified DB_USER injection without printing secret values"; fi
