@@ -55,6 +55,9 @@ Kubernetes `Secret` objects offer two input fields:
   - **5 pods**: Quorum = **3**. Can tolerate **2 pod failures**.
   - *(Note: The same quorum rule applies to HA Kubernetes control-plane master nodes.)*
 
+<img width="1271" height="655" alt="image" src="https://github.com/user-attachments/assets/9a74e42d-8205-43f3-a4fa-88b87372b5b6" />
+
+
 ### 3.3 Storage Backend: Integrated Raft vs. Consul
 - **Integrated Raft Storage (Recommended)**:
   - Built directly into Vault (`storage "raft"`), persisting encrypted data and logs to `/vault/data`.
