@@ -12,7 +12,8 @@ A hands-on **FastAPI + HashiCorp Vault + PostgreSQL** practice application built
 - `app/static/index.html` — Dark-mode Web UI for testing KV v2, dynamic Postgres leases, and Transit encrypt/decrypt/rotate
 - `app/test_main.py` — Offline `pytest` unit tests using `FastAPI TestClient`
 - `Dockerfile` — Non-root (`10001:10001`) `python:3.12-slim` container listening on port `8000`
-- `docker-compose.yml` — Local lab stack: `vault` (`hashicorp/vault:1.17`) + `postgres:16-alpine` + `vault-init` + `vault-app`
+- `docker-compose.yml` — Local dev lab stack: `vault` (`hashicorp/vault:1.17` in `-dev` mode) + `postgres:16-alpine` + `vault-init` + `vault-app`
+- `docker-compose.prod.yml` — **Production-mode 3-node Raft HA cluster** with TLS, `mlock`, Shamir init/unseal, file audit logging, and HAProxy leader routing (see [vault/prod/README.md](vault/prod/README.md))
 - `vault/policies/vault-app-policy.hcl` — Least-privilege Vault HCL policy
 - `vault/init-vault.sh` — Idempotent bootstrap configuring KV v2 (`secret/myapp`), AppRole (`vault-app`), Postgres dynamic role (`readonly-app`), and Transit key (`app-data-key`)
 - `.gitlab-ci.yml` — Day 22 GitLab CI/CD pipeline (`unit_tests`, `fetch_secrets` via Token or AppRole + masked `dotenv` artifact, `build_app`, `deploy_preview`)

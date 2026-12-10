@@ -1,0 +1,168 @@
+x-vault-common: &vault-common
+  image: hashicorp/vault:1.17
+  cap_add:
+    - IPC_LOCK
+  environment:
+    VAULT_ADDR: "https://127.0.0.1:8200"
+    VAULT_CACERT: "/vault/certs/ca.crt"
+  healthcheck:
+    test: ["CMD-SHELL", "vault status >/dev/null 2>&1; rc=$$?; [ $$rc -eq 0 ] || [ $$rc -eq 2 ]"]
+    interval: 5s
+    timeout: 3s
+    retries: 15
+  restart: unless-stopped
+  networks:
+    - vault-prod-net
+
+services:
+  vault-1:
+    <<: *vault-common
+    container_name: vault-1
+    command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    ports:
+      - "8201:8200"
+    volumes:
+      - ./vault/prod/config/vault-1.hcl:/vault/config/vault.hcl:ro
+      - ./vault/prod/certs:/vault/certs:ro
+      - vault_1_data:/vault/file
+      - vault_1_logs:/vault/logs
+
+  vault-2:
+    <<: *vault-common
+    container_name: vault-2
+    command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    ports:
+      - "8202:8200"
+    volumes:
+      - ./vault/prod/config/vault-2.hcl:/vault/config/vault.hcl:ro
+      - ./vault/prod/certs:/vault/certs:ro
+      - vault_2_data:/vault/file
+      - vault_2_logs:/vault/logs
+
+  vault-3:
+    <<: *vault-common
+    container_name: vault-3
+    command: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    ports:
+      - "8203:8200"
+    volumes:
+      - ./vault/prod/config/vault-3.hcl:/vault/config/vault.hcl:ro
+      - ./vault/prod/certs:/vault/certs:ro
+      - vault_3_data:/vault/file
+      - vault_3_logs:/vault/logs
+
+  vault-lb:
+    image: haproxy:2.9-alpine
+    container_name: vault-lb
+    depends_on:
+      vault-1:
+        condition: service_healthy
+      vault-2:
+        condition: service_healthy
+      vault-3:
+        condition: service_healthy
+    ports:
+      - "8200:8200"
+      - "8404:8404"
+    volumes:
+      - ./vault/prod/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./vault/prod/certs:/vault/certs:ro
+    restart: unless-stopped
+    networks:
+      - vault-prod-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: vault-prod-postgres
+    environment:
+      POSTGRES_DB: "appdb"
+      POSTGRES_USER: "vaultadmin"
+      POSTGRES_PASSWORD: "vaultadminpass"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vaultadmin -d appdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - vault-prod-net
+
+  vault-bootstrap:
+    image: hashicorp/vault:1.17
+    profiles: ["init"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      VAULT_ADDR: "https://vault-lb:8200"
+      VAULT_CACERT: "/vault/certs/ca.crt"
+      POSTGRES_HOST: "postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "appdb"
+      POSTGRES_USER: "vaultadmin"
+      POSTGRES_PASSWORD: "vaultadminpass"
+      OUT_DIR: "/vault-init"
+    volumes:
+      - ./vault:/vault-config:ro
+      - ./vault/prod/certs:/vault/certs:ro
+      - vault_prod_init:/vault-init
+    entrypoint: ["/bin/sh", "/vault-config/init-vault.sh"]
+    restart: "no"
+    networks:
+      - vault-prod-net
+
+  vault-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vault-prod-app
+    depends_on:
+      vault-lb:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: "vault-practice-app"
+      APP_VERSION: "1.0.0"
+      DEPLOYMENT_ENVIRONMENT: "docker-compose-prod"
+      VAULT_ADDR: "https://vault-lb:8200"
+      VAULT_CACERT: "/vault/certs/ca.crt"
+      VAULT_SKIP_VERIFY: "false"
+      VAULT_AUTH_METHOD: "approle"
+      VAULT_ROLE_ID_FILE: "/vault-init/role_id"
+      VAULT_SECRET_ID_FILE: "/vault-init/secret_id"
+      VAULT_KV_MOUNT: "secret"
+      VAULT_SECRET_PATH: "myapp"
+      VAULT_DB_MOUNT: "database"
+      VAULT_DB_ROLE: "readonly-app"
+      VAULT_TRANSIT_MOUNT: "transit"
+      VAULT_TRANSIT_KEY: "app-data-key"
+      POSTGRES_HOST: "postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "appdb"
+    volumes:
+      - ./vault/prod/certs:/vault/certs:ro
+      - vault_prod_init:/vault-init:ro
+    restart: unless-stopped
+    networks:
+      - vault-prod-net
+
+networks:
+  vault-prod-net:
+    driver: bridge
+
+volumes:
+  vault_1_data:
+  vault_1_logs:
+  vault_2_data:
+  vault_2_logs:
+  vault_3_data:
+  vault_3_logs:
+  postgres_prod_data:
+  vault_prod_init:

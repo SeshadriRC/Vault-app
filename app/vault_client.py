@@ -28,9 +28,13 @@ class VaultManager:
         self._client = self._build_client()
 
     def _build_client(self, token: Optional[str] = None) -> hvac.Client:
+        verify: Any = not self.config.vault_skip_verify
+        if not self.config.vault_skip_verify and self.config.vault_cacert:
+            verify = self.config.vault_cacert
+
         kwargs: Dict[str, Any] = {
             "url": self.config.vault_addr,
-            "verify": not self.config.vault_skip_verify,
+            "verify": verify,
             "timeout": 5,
         }
         if self.config.vault_namespace:

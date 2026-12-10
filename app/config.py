@@ -38,6 +38,7 @@ class AppConfig:
     vault_db_role: str
     vault_transit_mount: str
     vault_transit_key: str
+    vault_cacert: str
     vault_skip_verify: bool
     postgres_host: str
     postgres_port: int
@@ -84,6 +85,7 @@ def load_config() -> AppConfig:
         vault_db_role=os.getenv("VAULT_DB_ROLE", "readonly-app"),
         vault_transit_mount=os.getenv("VAULT_TRANSIT_MOUNT", "transit").strip("/"),
         vault_transit_key=os.getenv("VAULT_TRANSIT_KEY", "app-data-key"),
+        vault_cacert=os.getenv("VAULT_CACERT", "").strip(),
         vault_skip_verify=os.getenv("VAULT_SKIP_VERIFY", "false").lower() == "true",
         postgres_host=os.getenv("POSTGRES_HOST", "postgres"),
         postgres_port=int(os.getenv("POSTGRES_PORT", "5432")),

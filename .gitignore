@@ -10,4 +10,7 @@ secrets.json
 secrets.env
 *.local
 .vault-init/
+.vault-prod-keys/
+vault/prod/certs/
+vault/prod/init/
 .DS_Store
