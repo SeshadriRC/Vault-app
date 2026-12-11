@@ -19,6 +19,7 @@ A hands-on **FastAPI + HashiCorp Vault + PostgreSQL** practice application built
 - `.gitlab-ci.yml` — Day 22 GitLab CI/CD pipeline (`unit_tests`, `fetch_secrets` via Token or AppRole + masked `dotenv` artifact, `build_app`, `deploy_preview`)
 - `k8s/` — Kubernetes manifests (`Namespace`, `ServiceAccount`, `ConfigMap`, lab `Vault`, hardened `Deployment`, `Service`)
 - `scripts/` — `deploy-local.sh`, `cleanup.sh`, and `bootstrap-vault-ec2.sh`
+- `docs/ubuntu-native-vault.md` — Native Ubuntu Server (`systemd` + Raft + TLS) installation and external tool integration guide
 
 ---
 
