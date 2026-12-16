@@ -1,1 +1,2 @@
 - [Sealed-Unsealed](https://github.com/SeshadriRC/Vault-app/blob/main/Important-concepts/Topics/Sealed-unsealed.md)
+- [KV v2 Configuration Data vs Metadata Paths](https://github.com/SeshadriRC/Vault-app/blob/main/Important-concepts/Topics/KV-v2-data-vs-metadata-paths.md)
